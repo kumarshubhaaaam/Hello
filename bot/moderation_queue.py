@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Awaitable, Callable
 
 from .detector import NSFWDetector
-from .pipeline import Decision, Limits, Outcome, moderate_file
+from .pipeline import Decision, Limits, Outcome, Thresholds, moderate_file
 from .sensitivity import SensitivityStore
 from .tempfiles import TempStore, secure_delete
 
@@ -129,8 +129,9 @@ class ModerationQueue:
                     moderate_file,
                     path,
                     self._detector,
-                    self._sens.thresholds,
+                    Thresholds(0.15, 0.65),
                     self._limits,
+                    self._sens.transparency,
                 ),
                 self._timeout,
             )

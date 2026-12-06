@@ -22,7 +22,7 @@ from aiogram.types import (
     Message,
 )
 
-from .config import SENSITIVITY_LEVELS, Config
+from .config import Config
 from .imaging import censored_placeholder
 from .moderation_queue import ModerationQueue, QueueFull
 from .pipeline import Decision, Outcome
@@ -38,7 +38,7 @@ MAX_ALBUM = 10
 START_TEXT = (
     "👋 Hi! I'm an image moderation bot.\n\n"
     "Send me images as photos or as files. I check each one locally on this server:\n"
-    "✅ safe images come straight back, untouched\n"
+    "✅ verified safe images are returned as transparent PNGs\n"
     "🔒 sensitive images are replaced with a transparent PNG safety image\n"
     "🔒 explicit or unverifiable images are replaced with a transparent PNG safety image\n\n"
     "Albums work too. Use /help for details."
@@ -48,7 +48,7 @@ HELP_TEXT = (
     "How to use me\n\n"
     "• Send one or more images (photo or file). You can send albums of up to 10.\n"
     "• Supported file types: JPEG, PNG, WebP, BMP, GIF, TIFF. Max size 20 MB.\n"
-    "• Safe images are returned with no quality loss.\n"
+    "• Verified safe images use the configured transparency (10–100%). The output is a static PNG, at most 1024 pixels on its longest side.\n"
     "• Sensitive images are replaced with a fully transparent PNG safety image.\n"
     "• Explicit or unverifiable images are replaced; originals are never returned.\n"
     "• Images are analysed in memory and temporary copies are deleted right after processing.\n\n"
@@ -56,7 +56,7 @@ HELP_TEXT = (
     "/start - welcome message\n"
     "/help - this message\n"
     "/stats - statistics (owner only)\n"
-    "/settings - moderation sensitivity (owner only)"
+    "/settings - transparency (owner only)"
 )
 
 NOTICES = {
@@ -168,7 +168,6 @@ def build_router(bot: Bot, svc: Services) -> Router:
             await message.answer("This command is restricted to the bot owner.")
             return
         data = await svc.db.summary()
-        blur_at, block_at = SENSITIVITY_LEVELS[svc.sensitivity.level]
 
         def fmt(counts: dict[str, int]) -> str:
             total = sum(counts.values())
@@ -181,7 +180,7 @@ def build_router(bot: Bot, svc: Services) -> Router:
 
         await message.answer(
             "📊 Moderation statistics (anonymous, UTC)\n\n"
-            f"Sensitivity: {svc.sensitivity.level} (blur ≥ {blur_at:.2f}, block ≥ {block_at:.2f})\n"
+            f"Safety screening: high | Transparency: {svc.sensitivity.transparency}%\n"
             f"Queue: {svc.queue.qsize}/{svc.queue.maxsize} waiting\n\n"
             f"Today: {fmt(data['today'])}\n"
             f"Last 7 days: {fmt(data['week'])}\n"
@@ -190,22 +189,14 @@ def build_router(bot: Bot, svc: Services) -> Router:
         )
 
     def settings_view() -> tuple[str, InlineKeyboardMarkup]:
-        current = svc.sensitivity.level
-        blur_at, block_at = SENSITIVITY_LEVELS[current]
-        text = (
-            "⚙️ Moderation sensitivity\n\n"
-            f"Current: {current} (blur ≥ {blur_at:.2f}, block ≥ {block_at:.2f})\n\n"
-            "Higher sensitivity blurs and blocks more, with more false alarms.\n"
-            "Lower sensitivity lets more through."
-        )
-        buttons = [
-            InlineKeyboardButton(
-                text=("✅ " if lvl == current else "") + lvl.capitalize(),
-                callback_data=f"sens:{lvl}",
-            )
-            for lvl in SENSITIVITY_LEVELS
-        ]
-        return text, InlineKeyboardMarkup(inline_keyboard=[buttons])
+        current = svc.sensitivity.transparency
+        text = (f"🪟 Transparency: {current}%\n\n"
+                "10% = mostly visible; 100% = completely transparent.\n"
+                "Applies only to verified safe images. Safety screening stays enabled.")
+        buttons = [InlineKeyboardButton(text=("✅ " if pct == current else "") + f"{pct}%",
+                                        callback_data=f"opacity:{pct}")
+                   for pct in range(10, 101, 10)]
+        return text, InlineKeyboardMarkup(inline_keyboard=[buttons[i:i+2] for i in range(0, len(buttons), 2)])
 
     @router.message(Command("settings"))
     async def cmd_settings(message: Message) -> None:
@@ -215,20 +206,20 @@ def build_router(bot: Bot, svc: Services) -> Router:
         text, kb = settings_view()
         await message.answer(text, reply_markup=kb)
 
-    @router.callback_query(F.data.startswith("sens:"))
-    async def cb_sensitivity(cb: CallbackQuery) -> None:
+    @router.callback_query(F.data.startswith("opacity:"))
+    async def cb_transparency(cb: CallbackQuery) -> None:
         if not is_owner(cb.from_user.id):
             await cb.answer("Owner only.", show_alert=True)
             return
-        level = (cb.data or "").split(":", 1)[1]
-        if level not in SENSITIVITY_LEVELS:
-            await cb.answer("Unknown level.", show_alert=True)
+        raw = (cb.data or "").split(":", 1)[1]
+        if not raw.isdigit() or not 10 <= int(raw) <= 100:
+            await cb.answer("Invalid percentage.", show_alert=True)
             return
-        await svc.sensitivity.set(level)
-        await cb.answer(f"Sensitivity set to {level}.")
+        await svc.sensitivity.set_transparency(int(raw))
+        await cb.answer(f"Transparency set to {raw}%.")
         if cb.message is not None:
             text, kb = settings_view()
-            with suppress(TelegramBadRequest):  # "message is not modified"
+            with suppress(TelegramBadRequest):
                 await cb.message.edit_text(text, reply_markup=kb)
 
     # ---- media ------------------------------------------------------------------
@@ -284,7 +275,7 @@ def build_router(bot: Bot, svc: Services) -> Router:
                 )
                 notes.append(tag + NOTICES[problem])
             elif decision.outcome == Outcome.SAFE:
-                outs.append(_Out(e.kind or "photo", e.file_id))  # type: ignore[arg-type]
+                outs.append(_Out("document", BufferedInputFile(decision.safe_png or censored_placeholder(), filename="glass.png")))
             elif decision.outcome in (Outcome.BLOCKED, Outcome.SUSPICIOUS, Outcome.ERROR):
                 outs.append(_Out("document", BufferedInputFile(censored_placeholder(), filename="censored.png")))
             elif decision.outcome == Outcome.BLURRED and decision.blurred:

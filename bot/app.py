@@ -92,7 +92,7 @@ async def run() -> int:
     janitor: asyncio.Task | None = None
     try:
         me = await bot.get_me()
-        log.info("starting as @%s (sensitivity=%s)", me.username, sensitivity.level)
+        log.info("starting as @%s (high safety screening)", me.username)
         queue.start()
         janitor = asyncio.create_task(_janitor(cfg, temp, limiter))
         await bot.delete_webhook(drop_pending_updates=False)

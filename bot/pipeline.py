@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import math
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
@@ -14,6 +15,7 @@ from .imaging import (
     censored_placeholder,
     load_frames,
     variants,
+    safe_transparency,
 )
 
 log = logging.getLogger(__name__)
@@ -51,20 +53,23 @@ class Decision:
     outcome: Outcome
     score: float | None = None
     blurred: bytes | None = None
+    safe_png: bytes | None = None
 
 
 def moderate_file(
-    path: Path, detector: NSFWDetector, thresholds: Thresholds, limits: Limits
+    path: Path, detector: NSFWDetector, thresholds: Thresholds, limits: Limits, transparency: int = 50
 ) -> Decision:
     """Never raises. Anything that is not clearly safe is not returned."""
     try:
         frames = load_frames(path, limits.max_pixels, limits.max_frames)
         score = max(detector.score(v) for f in frames for v in variants(f))
+        if not math.isfinite(score) or not 0 <= score <= 1:
+            return Decision(Outcome.ERROR)
         if score >= thresholds.block_at:
             return Decision(Outcome.BLOCKED, score)
         if score >= thresholds.blur_at:
             return Decision(Outcome.BLURRED, score, censored_placeholder())
-        return Decision(Outcome.SAFE, score)
+        return Decision(Outcome.SAFE, score, safe_png=safe_transparency(frames[0], transparency))
     except UnsupportedImage:
         return Decision(Outcome.UNSUPPORTED)
     except CorruptImage:

@@ -21,7 +21,7 @@ GOOD_ENV = {"BOT_TOKEN": "123456789:AAExampleExampleExampleExample_abc", "OWNER_
 # ---- config ------------------------------------------------------------------
 def test_config_defaults_and_validation():
     cfg = Config.from_env(GOOD_ENV)
-    assert cfg.owner_id == 42 and cfg.default_sensitivity == "medium" and cfg.workers == 2
+    assert cfg.owner_id == 42 and cfg.default_sensitivity == "high" and cfg.workers == 2
     for bad in (
         {**GOOD_ENV, "BOT_TOKEN": ""},
         {**GOOD_ENV, "BOT_TOKEN": "nope"},

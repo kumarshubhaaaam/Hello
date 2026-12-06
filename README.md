@@ -1,3 +1,11 @@
+# Telegram glass transparency — updated version
+
+This version retains local safety screening. The owner can choose transparency from 10% to 100% in `/settings` (steps of 10, default 50%). It is persisted in SQLite. Only images classified safe are transformed into a new static PNG with adjustable alpha. Unsafe or uncertain images return an independent transparent safety PNG, never source pixels. Safety screening is fixed at high in the production queue. Safe animations produce a single static frame, after all frames have been checked; output uses the analysis dimensions (up to 1024 pixels). Telegram receives PNG files as documents, not photos, to retain alpha. This is an opacity effect rather than optical refraction or a simulated frosted-glass filter.
+
+Deploy: copy `.env.example` to `.env`, enter `BOT_TOKEN` and `OWNER_ID`, and run `docker compose up -d --build`. Use `/settings` as the owner. Test using ordinary non-sensitive images. Real model accuracy is not guaranteed, and full live Telegram verification is still required.
+
+## Original project documentation (historical; output and settings behavior above supersede older descriptions)
+
 # Safety update
 
 This version replaces flagged or unverifiable images with a fully transparent, independently generated PNG safety image, sent as a Telegram document to preserve alpha. No input pixels are included in that replacement. Safe images still return normally. The original explicit-content warning is not sent for classified images. Files with more frames than the configured limit fail closed rather than returning a partly checked animation. Invalid, unsupported, oversized files and capacity limits may still generate errors. The existing whole-image classifier cannot reliably identify safe regions; selective censorship is not implemented. Model accuracy is not guaranteed. Test only with harmless synthetic or ordinary safe images. Existing database, tokens and deployment configuration are compatible.

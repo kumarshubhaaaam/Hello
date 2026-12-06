@@ -142,3 +142,19 @@ def censored_placeholder() -> bytes:
     out = io.BytesIO()
     Image.new("RGBA", (640, 640), (0, 0, 0, 0)).save(out, format="PNG", optimize=True)
     return out.getvalue()
+
+
+def safe_transparency(frame: Image.Image, percent: int) -> bytes:
+    """Render a previously verified safe frame as a new PNG."""
+    if not 10 <= percent <= 100:
+        raise ValueError("transparency must be 10–100")
+    out = io.BytesIO()
+    if percent == 100:
+        result = Image.new("RGBA", frame.size, (0, 0, 0, 0))
+    else:
+        rgb = flatten(frame, (255, 255, 255))
+        result = Image.new("RGBA", rgb.size)
+        result.paste(rgb)
+        result.putalpha(round(255 * (100 - percent) / 100))
+    result.save(out, format="PNG")
+    return out.getvalue()
