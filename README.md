@@ -1,6 +1,6 @@
 # Safety update
 
-This version replaces flagged or unverifiable images with an opaque, independently generated safety image. No input pixels are included in that replacement. Safe images still return normally. The original explicit-content warning is not sent for classified images. Files with more frames than the configured limit fail closed rather than returning a partly checked animation. Invalid, unsupported, oversized files and capacity limits may still generate errors. The existing whole-image classifier cannot reliably identify safe regions; selective censorship is not implemented. Model accuracy is not guaranteed. Test only with harmless synthetic or ordinary safe images. Existing database, tokens and deployment configuration are compatible.
+This version replaces flagged or unverifiable images with a fully transparent, independently generated PNG safety image, sent as a Telegram document to preserve alpha. No input pixels are included in that replacement. Safe images still return normally. The original explicit-content warning is not sent for classified images. Files with more frames than the configured limit fail closed rather than returning a partly checked animation. Invalid, unsupported, oversized files and capacity limits may still generate errors. The existing whole-image classifier cannot reliably identify safe regions; selective censorship is not implemented. Model accuracy is not guaranteed. Test only with harmless synthetic or ordinary safe images. Existing database, tokens and deployment configuration are compatible.
 
 The original documentation below describes the earlier release; the safety-update behavior takes precedence.
 
@@ -13,15 +13,15 @@ paid APIs and no per-image costs.
 | Verdict | What the user gets |
 |---|---|
 | ✅ **Safe** | The image comes straight back, untouched (re-sent by Telegram `file_id`, so there is no re-encoding and no quality loss). |
-| 🔒 **Sensitive** | A heavily blurred copy. There is no button, command or setting to reveal the original. |
-| 🚫 **Explicit / suspicious / unverifiable** | Blocked. Only a short notice is sent, never any image. |
+| 🔒 **Sensitive** | A fully transparent PNG with no original pixels. |
+| 🚫 **Explicit / suspicious / unverifiable** | A fully transparent PNG for moderation verdicts; invalid inputs can still receive errors. |
 
 ## Features
 
 - Accepts photos and image files (JPEG, PNG, WebP, BMP, GIF, TIFF), single images and albums (media groups).
 - Animated GIF/WebP: up to `MAX_FRAMES` evenly spaced frames are checked, and the worst frame decides.
 - Transparent images are checked over both a white and a black background.
-- **Irreversible blur**: the image is block-averaged down to about 10 colour cells across its long side, then smoothed. The fine detail is discarded, not hidden, so it cannot be sharpened back. The blur is a freshly encoded JPEG with no EXIF or other metadata from the original.
+- **Transparent replacement**: a fresh RGBA PNG with all four channels set to zero; no original pixels or metadata are present. The bot sends it as a document, not a compressed Telegram photo.
 - **Fail secure**: model missing at startup means the bot refuses to start. A decode error, NaN output, timeout, oversized image or crashed worker means the image is blocked. A failed Telegram send never falls back to sending an original.
 - Bounded asyncio queue with a thread pool, model loaded once, flat-memory ONNX Runtime settings, per-user rate limiting.
 - Originals are streamed to a private scratch directory (`tmpfs`, mode 0700), overwritten and deleted when each job ends, even on errors or timeouts. Leftovers are purged at startup and swept every 30 s.

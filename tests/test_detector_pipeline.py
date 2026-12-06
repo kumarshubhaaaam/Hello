@@ -63,7 +63,9 @@ def test_blurred_output_properties(detector, write_img):
     d = run(write_img(buf.getvalue()), detector, lim=Limits(10_000_000, 5))
     assert d.outcome == Outcome.BLURRED
     out = Image.open(io.BytesIO(d.blurred))
-    assert out.format == "JPEG"
+    assert out.format == "PNG"
+    assert out.mode == "RGBA"
+    assert out.getextrema() == ((0, 0),) * 4
     assert max(out.size) <= 1024
     assert not out.getexif()
     assert b"SecretCameraMaker" not in d.blurred
@@ -109,7 +111,7 @@ def test_blur_keeps_only_coarse_structure(detector, write_img):
     out = np.asarray(Image.open(io.BytesIO(d.blurred)).convert("RGB"), dtype=np.int32)
     row = out[100]
     steps = np.abs(np.diff(row, axis=0)).max()
-    assert steps == 0  # opaque replacement carries no input structure
+    assert steps == 0  # transparent replacement carries no input structure
 
 
 def test_extreme_aspect_ratio_blur_is_sendable(detector, write_img):
@@ -212,10 +214,11 @@ def test_thresholds_validation():
         Thresholds(0.8, 0.3)
 
 
-def test_opaque_placeholder_independent_of_input():
+def test_transparent_placeholder_independent_of_input():
     from bot.imaging import censored_placeholder
-    out = Image.open(io.BytesIO(censored_placeholder())).convert("RGB")
-    assert out.getextrema() == ((36, 36), (36, 36), (36, 36))
+    out = Image.open(io.BytesIO(censored_placeholder()))
+    assert out.format == "PNG" and out.mode == "RGBA"
+    assert out.getextrema() == ((0, 0),) * 4
 
 
 def test_unsampled_animation_is_not_returned(detector, write_img):

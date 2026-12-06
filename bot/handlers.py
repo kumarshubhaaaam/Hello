@@ -39,8 +39,8 @@ START_TEXT = (
     "👋 Hi! I'm an image moderation bot.\n\n"
     "Send me images as photos or as files. I check each one locally on this server:\n"
     "✅ safe images come straight back, untouched\n"
-    "🔒 sensitive images are replaced with an opaque safety image\n"
-    "🔒 explicit or unverifiable images are replaced with an opaque safety image\n\n"
+    "🔒 sensitive images are replaced with a transparent PNG safety image\n"
+    "🔒 explicit or unverifiable images are replaced with a transparent PNG safety image\n\n"
     "Albums work too. Use /help for details."
 )
 
@@ -49,7 +49,7 @@ HELP_TEXT = (
     "• Send one or more images (photo or file). You can send albums of up to 10.\n"
     "• Supported file types: JPEG, PNG, WebP, BMP, GIF, TIFF. Max size 20 MB.\n"
     "• Safe images are returned with no quality loss.\n"
-    "• Sensitive images are replaced with a fully opaque safety image.\n"
+    "• Sensitive images are replaced with a fully transparent PNG safety image.\n"
     "• Explicit or unverifiable images are replaced; originals are never returned.\n"
     "• Images are analysed in memory and temporary copies are deleted right after processing.\n\n"
     "Commands\n"
@@ -286,12 +286,12 @@ def build_router(bot: Bot, svc: Services) -> Router:
             elif decision.outcome == Outcome.SAFE:
                 outs.append(_Out(e.kind or "photo", e.file_id))  # type: ignore[arg-type]
             elif decision.outcome in (Outcome.BLOCKED, Outcome.SUSPICIOUS, Outcome.ERROR):
-                outs.append(_Out("photo", BufferedInputFile(censored_placeholder(), filename="censored.jpg")))
+                outs.append(_Out("document", BufferedInputFile(censored_placeholder(), filename="censored.png")))
             elif decision.outcome == Outcome.BLURRED and decision.blurred:
                 outs.append(
                     _Out(
-                        "photo",
-                        BufferedInputFile(decision.blurred, filename="blurred.jpg"),
+                        "document",
+                        BufferedInputFile(decision.blurred, filename="censored.png"),
                         None,
                     )
                 )

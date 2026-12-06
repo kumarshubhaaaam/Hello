@@ -138,7 +138,7 @@ def irreversible_blur(frame: Image.Image) -> bytes:
 
 
 def censored_placeholder() -> bytes:
-    """Independent opaque replacement: contains no pixels from the input."""
+    """Independent transparent PNG: contains no pixels from the input."""
     out = io.BytesIO()
-    Image.new("RGB", (640, 640), (36, 36, 36)).save(out, format="JPEG", quality=85)
+    Image.new("RGBA", (640, 640), (0, 0, 0, 0)).save(out, format="PNG", optimize=True)
     return out.getvalue()
