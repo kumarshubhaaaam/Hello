@@ -1,0 +1,29 @@
+services:
+  bot:
+    build: .
+    image: tg-image-moderation-bot:latest
+    container_name: tg-image-moderation-bot
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 20s
+    env_file: .env
+    volumes:
+      - botdata:/data            # anonymous statistics + sensitivity setting only
+    tmpfs:
+      - /tmp:size=32m,mode=1777
+      - /tmp/modbot:size=256m,mode=0700,uid=10001,gid=10001   # originals live here, in RAM, briefly
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 768m
+    cpus: 1.5
+    pids_limit: 128
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  botdata:

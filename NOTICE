@@ -1,0 +1,8 @@
+Third-party components
+
+* OpenNSFW model weights: Copyright (c) 2016, Yahoo Inc. BSD 2-Clause License.
+  https://github.com/yahoo/open_nsfw
+  Fetched at setup time as an ONNX conversion from the PyPI package
+  "opennsfw-standalone" (MIT), pinned by SHA-256. It is not redistributed in
+  this repository.
+* aiogram (MIT), ONNX Runtime (MIT), NumPy (BSD-3-Clause), Pillow (HPND).
