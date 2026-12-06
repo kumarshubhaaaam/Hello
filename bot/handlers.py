@@ -23,6 +23,7 @@ from aiogram.types import (
 )
 
 from .config import SENSITIVITY_LEVELS, Config
+from .imaging import censored_placeholder
 from .moderation_queue import ModerationQueue, QueueFull
 from .pipeline import Decision, Outcome
 from .ratelimit import RateLimiter
@@ -38,8 +39,8 @@ START_TEXT = (
     "👋 Hi! I'm an image moderation bot.\n\n"
     "Send me images as photos or as files. I check each one locally on this server:\n"
     "✅ safe images come straight back, untouched\n"
-    "🔒 sensitive images come back heavily blurred (the original is never kept or recoverable)\n"
-    "🚫 explicit or suspicious images are blocked\n\n"
+    "🔒 sensitive images are replaced with an opaque safety image\n"
+    "🔒 explicit or unverifiable images are replaced with an opaque safety image\n\n"
     "Albums work too. Use /help for details."
 )
 
@@ -48,8 +49,8 @@ HELP_TEXT = (
     "• Send one or more images (photo or file). You can send albums of up to 10.\n"
     "• Supported file types: JPEG, PNG, WebP, BMP, GIF, TIFF. Max size 20 MB.\n"
     "• Safe images are returned with no quality loss.\n"
-    "• Sensitive images are returned fully blurred. There is no way to reveal them.\n"
-    "• Explicit or suspicious images are blocked. If I can't verify an image, it is blocked too.\n"
+    "• Sensitive images are replaced with a fully opaque safety image.\n"
+    "• Explicit or unverifiable images are replaced; originals are never returned.\n"
     "• Images are analysed in memory and temporary copies are deleted right after processing.\n\n"
     "Commands\n"
     "/start - welcome message\n"
@@ -59,7 +60,7 @@ HELP_TEXT = (
 )
 
 NOTICES = {
-    Outcome.BLOCKED: "🚫 Blocked: this image appears to contain explicit content.",
+    Outcome.BLOCKED: "Image replaced for safety.",
     Outcome.SUSPICIOUS: "🚫 Blocked: this file looked unsafe to process.",
     Outcome.ERROR: "⚠️ I couldn't verify this image safely, so it was blocked. Please try again later.",
     Outcome.UNSUPPORTED: "❌ Unsupported file. Send a JPEG, PNG, WebP, BMP, GIF or TIFF image.",
@@ -284,12 +285,14 @@ def build_router(bot: Bot, svc: Services) -> Router:
                 notes.append(tag + NOTICES[problem])
             elif decision.outcome == Outcome.SAFE:
                 outs.append(_Out(e.kind or "photo", e.file_id))  # type: ignore[arg-type]
+            elif decision.outcome in (Outcome.BLOCKED, Outcome.SUSPICIOUS, Outcome.ERROR):
+                outs.append(_Out("photo", BufferedInputFile(censored_placeholder(), filename="censored.jpg")))
             elif decision.outcome == Outcome.BLURRED and decision.blurred:
                 outs.append(
                     _Out(
                         "photo",
                         BufferedInputFile(decision.blurred, filename="blurred.jpg"),
-                        f"{tag}🔒 Blurred: sensitive content. The original can't be recovered.",
+                        None,
                     )
                 )
             else:

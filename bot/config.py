@@ -79,7 +79,7 @@ class Config:
         if owner_id <= 0:
             raise ConfigError("OWNER_ID must be a positive integer")
 
-        level = (env.get("DEFAULT_SENSITIVITY") or "medium").strip().lower()
+        level = (env.get("DEFAULT_SENSITIVITY") or "high").strip().lower()
         if level not in SENSITIVITY_LEVELS:
             raise ConfigError(
                 f"DEFAULT_SENSITIVITY must be one of {', '.join(SENSITIVITY_LEVELS)}"

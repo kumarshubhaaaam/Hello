@@ -109,7 +109,7 @@ def test_blur_keeps_only_coarse_structure(detector, write_img):
     out = np.asarray(Image.open(io.BytesIO(d.blurred)).convert("RGB"), dtype=np.int32)
     row = out[100]
     steps = np.abs(np.diff(row, axis=0)).max()
-    assert steps < 12  # no hard edge anywhere
+    assert steps == 0  # opaque replacement carries no input structure
 
 
 def test_extreme_aspect_ratio_blur_is_sendable(detector, write_img):
@@ -210,3 +210,16 @@ def test_parse_variants():
 def test_thresholds_validation():
     with pytest.raises(ValueError):
         Thresholds(0.8, 0.3)
+
+
+def test_opaque_placeholder_independent_of_input():
+    from bot.imaging import censored_placeholder
+    out = Image.open(io.BytesIO(censored_placeholder())).convert("RGB")
+    assert out.getextrema() == ((36, 36), (36, 36), (36, 36))
+
+
+def test_unsampled_animation_is_not_returned(detector, write_img):
+    frames = [Image.new("RGB", (80, 80), (i * 30, 100, 180)) for i in range(6)]
+    buf = io.BytesIO()
+    frames[0].save(buf, "GIF", save_all=True, append_images=frames[1:], duration=100)
+    assert run(write_img(buf.getvalue()), detector).outcome == Outcome.SUSPICIOUS

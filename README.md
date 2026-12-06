@@ -1,3 +1,9 @@
+# Safety update
+
+This version replaces flagged or unverifiable images with an opaque, independently generated safety image. No input pixels are included in that replacement. Safe images still return normally. The original explicit-content warning is not sent for classified images. Files with more frames than the configured limit fail closed rather than returning a partly checked animation. Invalid, unsupported, oversized files and capacity limits may still generate errors. The existing whole-image classifier cannot reliably identify safe regions; selective censorship is not implemented. Model accuracy is not guaranteed. Test only with harmless synthetic or ordinary safe images. Existing database, tokens and deployment configuration are compatible.
+
+The original documentation below describes the earlier release; the safety-update behavior takes precedence.
+
 # Telegram Image Moderation Bot
 
 A free, self-hosted Telegram bot that checks every image it receives with a **local** AI model

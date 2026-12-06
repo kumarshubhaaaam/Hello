@@ -11,7 +11,7 @@ from .imaging import (
     CorruptImage,
     SuspiciousImage,
     UnsupportedImage,
-    irreversible_blur,
+    censored_placeholder,
     load_frames,
     variants,
 )
@@ -63,7 +63,7 @@ def moderate_file(
         if score >= thresholds.block_at:
             return Decision(Outcome.BLOCKED, score)
         if score >= thresholds.blur_at:
-            return Decision(Outcome.BLURRED, score, irreversible_blur(frames[0]))
+            return Decision(Outcome.BLURRED, score, censored_placeholder())
         return Decision(Outcome.SAFE, score)
     except UnsupportedImage:
         return Decision(Outcome.UNSUPPORTED)

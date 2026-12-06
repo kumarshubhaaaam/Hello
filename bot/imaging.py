@@ -51,7 +51,7 @@ def _normalize(frame: Image.Image) -> Image.Image:
 
 
 def load_frames(path: Path, max_pixels: int, max_frames: int) -> list[Image.Image]:
-    """Decode up to ``max_frames`` evenly spaced frames as reduced RGB/RGBA copies."""
+    """Decode every frame or fail closed if the frame count exceeds the limit."""
     try:
         with Image.open(path) as img:
             if img.format not in ALLOWED_FORMATS:
@@ -60,6 +60,8 @@ def load_frames(path: Path, max_pixels: int, max_frames: int) -> list[Image.Imag
             if width < 1 or height < 1 or width * height > max_pixels:
                 raise SuspiciousImage("image dimensions out of range")
             total = max(1, int(getattr(img, "n_frames", 1)))
+            if total > max_frames:
+                raise SuspiciousImage("too many frames to verify every frame")
             frames: list[Image.Image] = []
             for pos, idx in enumerate(_sample_indices(total, max_frames)):
                 if idx > 0 or total > 1:
@@ -132,4 +134,11 @@ def irreversible_blur(frame: Image.Image) -> bytes:
     smooth = _limit_aspect(smooth)
     out = io.BytesIO()
     smooth.save(out, format="JPEG", quality=85, optimize=True)
+    return out.getvalue()
+
+
+def censored_placeholder() -> bytes:
+    """Independent opaque replacement: contains no pixels from the input."""
+    out = io.BytesIO()
+    Image.new("RGB", (640, 640), (36, 36, 36)).save(out, format="JPEG", quality=85)
     return out.getvalue()
